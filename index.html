@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>开局配置生成工作台</title>
+<style>
+  :root { --bg:#0f1420; --card:#1a2232; --line:#2a3550; --text:#e6ecf5; --muted:#8b98b0;
+          --accent:#4f8cff; --accent2:#3a6fd8; --ok:#3ecf8e; --warn:#f0b429; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:0; background:var(--bg); color:var(--text);
+         font-family:"Segoe UI", "Microsoft YaHei", sans-serif; }
+  .wrap { max-width:920px; margin:0 auto; padding:32px 20px 60px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:13px; margin-bottom:20px; }
+  .projbar { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+  .projbar label { font-size:13px; color:var(--muted); white-space:nowrap; margin:0; }
+  .projbar select { flex:1 1 auto; padding:10px 12px; font-size:14px; }
+  .projdesc { font-size:12px; color:var(--muted); margin:-6px 0 18px 0; line-height:1.5; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px;
+          padding:20px; margin-bottom:16px; }
+  .card h2 { font-size:15px; margin:0 0 14px; color:#bcd0ee; }
+  .sec { grid-column:1 / -1; font-size:13px; font-weight:600; color:var(--accent);
+         margin-top:6px; padding-top:10px; border-top:1px dashed var(--line); }
+  .sec:first-child { margin-top:0; padding-top:0; border-top:none; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px 16px; }
+  .grid .full { grid-column:1 / -1; }
+  label { display:block; font-size:12px; color:var(--muted); margin-bottom:4px; }
+  input, select { width:100%; padding:8px 10px; border-radius:8px;
+                  border:1px solid var(--line); background:#0e1523; color:var(--text);
+                  font-size:14px; font-family:inherit; }
+  input:focus, select:focus { outline:none; border-color:var(--accent); }
+  .hint { font-size:11px; color:var(--muted); margin-top:3px; }
+  .locked input, .locked select { opacity:.5; background:#0a0f1a; border-style:dashed; cursor:not-allowed; }
+  .locked label { color:var(--muted); }
+  .locktag { font-size:10px; color:var(--muted); border:1px solid var(--line); border-radius:4px;
+             padding:1px 5px; margin-left:6px; vertical-align:middle; }
+  .row-actions { display:flex; gap:10px; align-items:center; margin-top:16px; flex-wrap:wrap; }
+  button { padding:9px 18px; border:none; border-radius:8px; cursor:pointer;
+           font-size:14px; font-weight:600; font-family:inherit; }
+  .btn-primary { background:var(--accent); color:#fff; }
+  .btn-primary:hover { background:var(--accent2); }
+  .btn-ghost { background:transparent; border:1px solid var(--line); color:var(--muted); }
+  .btn-ghost:hover { color:var(--text); border-color:var(--accent); }
+  .status { font-size:13px; min-height:20px; }
+  .status.ok { color:var(--ok); }
+  .status.warn { color:var(--warn); }
+  .status.err { color:#ff6b6b; }
+  pre.out { background:#0e1523; border:1px solid var(--line); border-radius:10px;
+            padding:14px; overflow:auto; max-height:360px; font-size:12px;
+            font-family:"Consolas","Courier New",monospace; white-space:pre; line-height:1.45; }
+  .meta { font-size:12px; color:var(--muted); margin-top:8px; }
+  .empty { color:var(--muted); font-size:13px; text-align:center; padding:40px 0; }
+  .footer { text-align:center; color:var(--muted); font-size:12px; margin-top:28px; }
+  .otag { font-size:11px; padding:1px 7px; border-radius:5px; background:#243049;
+          color:var(--accent); margin-left:6px; vertical-align:1px; font-weight:600; }
+  .logpanel { margin-top:22px; }
+  .logpanel summary { cursor:pointer; font-size:14px; font-weight:600; color:var(--text);
+                      padding:10px 0; user-select:none; }
+  .logpanel summary .cnt { color:var(--accent); margin-left:8px; font-weight:700; }
+  .logbar { display:flex; gap:10px; align-items:center; margin:8px 0 10px; flex-wrap:wrap; }
+  .logtable { width:100%; border-collapse:collapse; font-size:12px; }
+  .logtable th, .logtable td { border:1px solid var(--line); padding:6px 8px; text-align:left; }
+  .logtable th { background:#1c2740; color:var(--muted); font-weight:600; }
+  .logtable td { color:var(--text); }
+  .logtable tr:hover td { background:#202c44; }
+  .logempty { color:var(--muted); font-size:13px; padding:14px 0; }
+  .btn-sm { padding:5px 12px; font-size:12px; border-radius:6px; }
+  @media (max-width:640px){ .grid{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>开局配置生成工作台</h1>
+  <div class="sub">下拉选择项目 → 填参数 → 浏览器本地生成并下载。数据不上传。</div>
+
+  <div class="projbar">
+    <label for="projSel">项目</label>
+    <select id="projSel" onchange="openProject(this.value)"></select>
+  </div>
+  <div class="projdesc" id="projDesc"></div>
+
+  <div id="workspace"><div class="empty">请选择项目</div></div>
+
+  <div class="logpanel">
+    <details id="logDetails">
+      <summary>生成记录 <span class="cnt" id="logCnt">0</span></summary>
+      <div class="logbar">
+        <button class="btn-ghost btn-sm" onclick="exportLog()">导出 CSV</button>
+        <button class="btn-ghost btn-sm" onclick="clearLog()">清空记录</button>
+        <span class="hint">记录保存在本浏览器 localStorage，每次「生成并下载」自动追加</span>
+      </div>
+      <div id="logBody"><div class="logempty">暂无生成记录</div></div>
+    </details>
+  </div>
+
+  <div class="footer">集成工作台 · 新增项目只需在 PROJECTS 中追加一份配置</div>
+</div>
+
+<script>
+// ========== 模板基底 ==========
+const GW_TEMPLATE = ["# Generated by admin at 2026-06-17 09:16:54", "# Size is 15888 bytes", "# Software Version 5.5 SG6000-A-4-5.5R11P7.bin 2026/01/16 14:37:52", "", "# global configuration version: 36", "# configuration sequence number: 256", "# PREVIOUS CONFIGERATION START", "# END OF PREVIOUS CONFIGERATION", "", "!", "Version 5.5R12", "", "ip vrouter \"mgt-vr\"", "exit", "ip vrouter \"trust-vr\"", "exit", "vswitch \"vswitch1\"", "exit", "zone \"mgt\"", "exit", "zone \"trust\"", "exit", "zone \"untrust\"", "exit", "zone \"dmz\"", "exit", "zone \"l2-trust\" l2", "exit", "zone \"l2-untrust\" l2", "exit", "zone \"l2-dmz\" l2", "exit", "zone \"VPNHub\"", "exit", "zone \"HA\"", "exit", "zone \"externalwifi\"", "exit", "zone \"vpn-fw\"", "exit", "interface vswitchif1", "exit", "interface ethernet0/0", "exit", "interface ethernet0/1", "exit", "interface ethernet0/2", "exit", "interface ethernet0/3", "exit", "interface ethernet0/4", "exit", "interface ethernet0/5", "exit", "interface ethernet0/6", "exit", "interface ethernet0/7", "exit", "interface ethernet0/8", "exit", "interface ethernet0/9", "exit", "interface ethernet0/10", "exit", "interface cellular0/0", "exit", "interface MGT0", "exit", "interface tunnel1", "exit", "interface tunnel2", "exit", "address \"Any\" predefined", "exit", "address \"private_network\" predefined", "exit", "aaa-server \"local\" type local", "exit", "telnet port 65523", "ssh port 65522", "contentfilter-profile \"no-contentfilter\" global-predefined", "exit", "behavior-profile \"no-behavior\" global-predefined", "exit", "sandbox-profile \"no-sandbox\"  global-predefined", "  file-upload-disable", "exit", "sandbox-profile \"predef_low\"  global-predefined", "  file-type pe use-server cloud-server", "  protocol HTTP direction both", "  protocol FTP direction both", "  protocol SMTP direction upload", "  protocol POP3 direction download", "  protocol IMAP4 direction download", "  protocol SMB direction both", "  whitelist enable", "  certificate-validation enable", "exit", "sandbox-profile \"predef_middle\"  global-predefined", "  file-type pe use-server cloud-server", "  file-type apk use-server cloud-server", "  file-type jar use-server cloud-server", "  file-type pdf use-server cloud-server", "  file-type ms-office use-server cloud-server", "  protocol HTTP direction both", "  protocol FTP direction both", "  protocol SMTP direction upload", "  protocol POP3 direction download", "  protocol IMAP4 direction download", "  protocol SMB direction both", "  whitelist enable", "  certificate-validation enable", "exit", "sandbox-profile \"predef_high\"  global-predefined", "  file-type pe use-server cloud-server", "  file-type apk use-server cloud-server", "  file-type jar use-server cloud-server", "  file-type pdf use-server cloud-server", "  file-type ms-office use-server cloud-server", "  file-type swf use-server cloud-server", "  file-type rar use-server cloud-server", "  file-type zip use-server cloud-server", "  file-type script use-server cloud-server", "  file-type other use-server local-server", "  protocol HTTP direction both", "  protocol FTP direction both", "  protocol SMTP direction upload", "  protocol POP3 direction download", "  protocol IMAP4 direction download", "  protocol SMB direction both", "exit", "sandbox-profile \"predef_pe\"  global-predefined", "  file-type pe use-server cloud-server", "  protocol HTTP direction both", "  protocol FTP direction both", "  protocol SMTP direction upload", "  protocol POP3 direction download", "  protocol IMAP4 direction download", "  protocol SMB direction both", "exit", "url-profile \"no-url\" global-predefined", "exit", "webpost-profile \"no-webpost\" global-predefined", "exit", "mail-profile \"no-mail\" global-predefined", "exit", "dlp-profile \"no-dlp\" global-predefined", "exit", "file-contentfilter-profile  \"no-file-contentfilter\" global-predefined", "exit", "nbr-profile \"no-nbr\" global-predefined", "exit", "epp-profile \"no-epp\"", "exit", "epp-profile \"predef_epp\"", " status uninstall log-only", " status unhealthy log-only", " status infected block", " status abnormal block", "exit", "pki trust-domain \"trust_domain_default\"", "  keypair \"Default-Key\"", "  enrollment self", "  subject commonName \"SG-6000\"", "  subject organization \"Hillstone Networks\"", "exit", "pki trust-domain \"trust_domain_ssl_proxy\"", "  keypair \"Default-Key\"", "  enrollment self", "  subject commonName \"SG-6000\"", "  subject organization \"Hillstone Networks\"", "exit", "pki trust-domain \"trust_domain_ssl_proxy_2048\"", "  keypair \"Default-Key-2048\"", "  enrollment self", "  subject commonName \"SG-6000\"", "  subject organization \"Hillstone Networks\"", "exit", "pki trust-domain \"trust_domain_ssl_proxy_rsa_4096\"", "  keypair \"RSA-Key-4096\"", "  enrollment self", "  subject commonName \"SG-6000\"", "  subject organization \"Hillstone Networks\"", "exit", "pki trust-domain \"trust_domain_ssl_proxy_ecc_256\"", "  keypair \"ECC-Key-256\"", "  enrollment self", "  subject commonName \"SG-6000\"", "  subject organization \"Hillstone Networks\"", "exit", "pki trust-domain \"trust_domain_ssl_proxy_ecc_384\"", "  keypair \"ECC-Key-384\"", "  enrollment self", "  subject commonName \"SG-6000\"", "  subject organization \"Hillstone Networks\"", "exit", "pki trust-domain \"network_manager_ca\"", "  enrollment terminal", "exit", "address \"Any\" predefined", "  ip 0.0.0.0/0", "exit", "address \"private_network\" predefined", "  ip 10.0.0.0/8", "  ip 172.16.0.0/12", "  ip 192.168.0.0/16", "exit", "zone \"mgt\"", "  vrouter \"mgt-vr\"", "exit", "zone \"untrust\"", "  type wan", "  ad icmp-flood", "  ad ip-spoofing", "  ad ip-sweep", "  ad land-attack", "  ad port-scan", "  ad syn-flood", "  ad tear-drop", "  ad winnuke", "  ad ping-of-death", "  ad udp-flood", "  ad ip-fragment", "  ad ip-option", "  ad ip-directed-broadcast", "exit", "zone \"l2-untrust\" l2", "  type wan", "exit", "zone \"externalwifi\"", "  vrouter \"trust-vr\"", "  description \"外网WiFi\"", "  ad disable", "exit", "hostname \"11717-02247-CE\"", "telnet timeout 60", "ssh timeout 60", "https port 65180", "web timeout 1400", "network-manager host 121.46.229.92", "network-manager enable", "network-manager host syslog-server 121.46.229.92 secure-tcp port 6514", "network statistics-upload interval 1", "admin host any ssh", "admin host any https", "logging event to localdb", "logging event to syslog severity informational", "logging threat to syslog custom-format ", "logging network to localdb", "logging network to syslog ", "logging traffic session on", "logging traffic session to syslog custom-format ", "logging traffic nat on", "logging traffic nat to syslog custom-format ", "logging traffic urlfilter on", "logging traffic urlfilter to syslog custom-format ", "logging traffic pbr on", "logging traffic pbr to syslog custom-format ", "logging configuration to localdb", "logging configuration to syslog ", "logging sandbox to syslog ", "logging data-security dlp to syslog custom-format ", "logging data-security cf to syslog custom-format ", "logging data-security nbr on", "logging data-security nbr to syslog custom-format ", "logging share-access-detect to syslog ", "logging endpoint-tag to syslog ", "logging sms send-mode modem", "logging syslog-server \"security_management\"", "exit", "isakmp proposal \"psk-sha256-aes128-g2\"", "  hash sha256 ", "  encryption aes ", "exit", "isakmp proposal \"psk-sha256-aes256-g2\"", "  hash sha256 ", "  encryption aes-256 ", "exit", "isakmp proposal \"psk-sha256-3des-g2\"", "  hash sha256 ", "exit", "isakmp proposal \"psk-md5-aes128-g2\"", "  hash md5 ", "  encryption aes ", "exit", "isakmp proposal \"psk-md5-aes256-g2\"", "  hash md5 ", "  encryption aes-256 ", "exit", "isakmp proposal \"psk-md5-3des-g2\"", "  hash md5 ", "exit", "isakmp proposal \"rsa-sha256-aes128-g2\"", "  hash sha256 ", "  encryption aes ", "  authentication rsa-sig", "exit", "isakmp proposal \"rsa-sha256-aes256-g2\"", "  hash sha256 ", "  encryption aes-256 ", "  authentication rsa-sig", "exit", "isakmp proposal \"rsa-sha256-3des-g2\"", "  hash sha256 ", "  authentication rsa-sig", "exit", "isakmp proposal \"rsa-md5-aes128-g2\"", "  hash md5 ", "  encryption aes ", "  authentication rsa-sig", "exit", "isakmp proposal \"rsa-md5-aes256-g2\"", "  hash md5 ", "  encryption aes-256 ", "  authentication rsa-sig", "exit", "isakmp proposal \"rsa-md5-3des-g2\"", "  hash md5 ", "  authentication rsa-sig", "exit", "isakmp proposal \"dsa-sha-aes128-g2\"", "  encryption aes ", "  authentication dsa-sig", "exit", "isakmp proposal \"dsa-sha-aes256-g2\"", "  encryption aes-256 ", "  authentication dsa-sig", "exit", "isakmp proposal \"dsa-sha-3des-g2\"", "  authentication dsa-sig", "exit", "isakmp peer \"hl-o11-vpn-fw01\"", "  mode aggressive", "  isakmp-proposal \"psk-md5-3des-g2\"", "  pre-share \"dqstore@123\"", "  peer 220.203.242.5", "  local-id fqdn \"dq72844\"", "  nat-traversal", "  dpd interval 10 retry 3 periodic", "  interface ethernet0/0", "exit", "ipsec proposal \"esp-sha256-aes128-g2\"", "  hash sha256", "  encryption aes", "  group 2", "exit", "ipsec proposal \"esp-sha256-aes128-g0\"", "  hash sha256", "  encryption aes", "exit", "ipsec proposal \"esp-sha256-aes256-g2\"", "  hash sha256", "  encryption aes-256", "  group 2", "exit", "ipsec proposal \"esp-sha256-aes256-g0\"", "  hash sha256", "  encryption aes-256", "exit", "ipsec proposal \"esp-sha256-3des-g2\"", "  hash sha256", "  encryption 3des", "  group 2", "exit", "ipsec proposal \"esp-sha256-3des-g0\"", "  hash sha256", "  encryption 3des", "exit", "ipsec proposal \"esp-md5-aes128-g2\"", "  hash md5", "  encryption aes", "  group 2", "exit", "ipsec proposal \"esp-md5-aes128-g0\"", "  hash md5", "  encryption aes", "exit", "ipsec proposal \"esp-md5-aes256-g2\"", "  hash md5", "  encryption aes-256", "  group 2", "exit", "ipsec proposal \"esp-md5-aes256-g0\"", "  hash md5", "  encryption aes-256", "exit", "ipsec proposal \"esp-md5-3des-g2\"", "  hash md5", "  encryption 3des", "  group 2", "exit", "ipsec proposal \"esp-md5-3des-g0\"", "  hash md5", "  encryption 3des", "exit", "tunnel ipsec \"hl-o11-vpn-fw01\" auto sa-index 1", "  ipsec-proposal \"esp-md5-3des-g2\"", "  auto-connect", "  isakmp-peer \"hl-o11-vpn-fw01\"", "exit", "tunnel l2tp-client \"L2TP\"", "  lns-ip sdwgtm.fashion-tele.com.cn", "  negotiation-timeout 30", "  user DQFWC05 password 123456", "  interface \"ethernet0/0\"", "exit", "strict-tunnel-check", "dhcp-server pool \"vswitchif1_addrpool\"", "  netmask 255.255.255.0", "  gateway 10.163.13.254", "  address 10.163.13.200 10.163.13.250", "  dns 223.5.5.5  114.114.114.114", "exit", "dhcp-server pool \"ethernet0/10_addrpool\"", "  netmask 255.255.255.0", "  gateway 172.16.100.254", "  address  172.16.100.5 172.16.100.250", "  dns 223.5.5.5  114.114.114.114", "exit", "flow", "  icmp-unreachable-session-keep", "exit", "interface vswitchif1", "  zone  \"trust\"", "  ip address 10.163.13.254 255.255.255.0", "  manage ssh", "  manage ping", "  manage https", "  dhcp-server enable pool \"vswitchif1_addrpool\"", "exit", "interface ethernet0/0", "  zone  \"untrust\"", "  ip address dhcp setroute", "  description \"WAN\"", "exit", "interface ethernet0/1", "  zone  \"l2-trust\"", "exit", "interface ethernet0/2", "  zone  \"l2-trust\"", "exit", "interface ethernet0/3", "  zone  \"l2-trust\"", "exit", "interface ethernet0/4", "  zone  \"l2-trust\"", "exit", "interface ethernet0/5", "  zone  \"l2-trust\"", "exit", "interface ethernet0/6", "  zone  \"l2-trust\"", "exit", "interface ethernet0/7", "  zone  \"l2-trust\"", "exit", "interface ethernet0/8", "  zone  \"l2-trust\"", "exit", "interface ethernet0/9", "  zone  \"l2-trust\"", "exit", "interface ethernet0/10", "  zone  \"externalwifi\"", "  ip address 172.16.100.254 255.255.255.0", "  manage ping", "  dhcp-server enable pool \"ethernet0/10_addrpool\"", "exit", "interface cellular0/0", "  zone  \"untrust\"", "exit", "interface MGT0", "  zone  \"mgt\"", "  ip address 192.168.1.1 255.255.255.0", "  manage ssh", "  manage ping", "  manage snmp", "  manage https", "exit", "interface tunnel1", "  zone  \"VPNHub\"", "  ip address dhcp", "  description \"to-fx-pt\"", "  manage ssh", "  manage ping", "  manage https", "  manage snmp", "  manage http", "  manage telnet", "  tunnel l2tp-client \"L2TP\"", "  no reverse-route", "exit", "interface tunnel2", "  zone  \"vpn-fw\"", "  ip address 169.4.203.5 255.255.248.0", "  manage ping", "  manage ssh", "  manage snmp", "  manage https", "  tunnel ipsec \"hl-o11-vpn-fw01\"", "  no reverse-route", "exit", "ip vrouter \"trust-vr\"", "  snatrule id 1 from address-book \"Any\" to address-book \"Any\" service \"Any\" eif ethernet0/0 trans-to eif-ip mode dynamicport sticky log ", "  dnatrule id 1 from address-book Any to ip 169.4.217.5/32 service Any trans-to ip 172.16.100.2/32 description DQ_POS-AP", "  ip route 169.2.0.0/16 \"tunnel1\"", "  ip route 168.255.253.0/24 \"tunnel1\"", "  ip route 192.168.31.0/24 \"tunnel1\"", "  ip route 192.168.255.0/24 \"tunnel1\"", "  ip route 192.168.250.0/24 \"tunnel1\"", "exit", "qos-engine first", "  root-pipe \"default\" id 1", "    qos-mode \"stat\"", "  exit", "exit", "qos-engine second", "  disable", "  root-pipe \"default\" id 2", "    qos-mode \"stat\"", "  exit", "exit", "ntp enable", "ntp server \"ntp.aliyun.com\"", "ntp server \"120.25.115.20\"", "ntp server \"119.28.183.184\"", "clock zone china", "ip name-server 223.5.5.5 vrouter \"trust-vr\"", "ip name-server 119.29.29.29 vrouter \"trust-vr\"", "policy-global", "  modification-log policy enable", "exit", "rule id 1", "  action permit", "  log policy-deny", "  log session-start", "  log session-end", "  src-zone \"trust\"", "  dst-zone \"untrust\"", "  src-addr \"Any\"", "  dst-addr \"Any\"", "  service \"Any\"", "exit", "rule id 2", "  action permit", "  log policy-deny", "  log session-start", "  log session-end", "  src-zone \"l2-trust\"", "  dst-zone \"l2-trust\"", "  src-addr \"Any\"", "  dst-addr \"Any\"", "  service \"Any\"", "exit", "rule id 3", "  action permit", "  log policy-deny", "  log session-start", "  log session-end", "  src-zone \"VPNHub\"", "  dst-zone \"trust\"", "  src-addr \"Any\"", "  dst-addr \"Any\"", "  service \"Any\"", "exit", "rule id 4", "  action permit", "  log policy-deny", "  log session-start", "  log session-end", "  assistant enable", "  src-zone \"externalwifi\"", "  dst-zone \"untrust\"", "  src-addr \"Any\"", "  dst-addr \"Any\"", "  service \"Any\"", "exit", "rule id 5", "  action permit", "  log policy-deny", "  log session-start", "  log session-end", "  src-zone \"VPNHub\"", "  dst-zone \"externalwifi\"", "  src-addr \"Any\"", "  dst-addr \"Any\"", "  service \"Any\"", "exit", "password-policy", "  admin complexity disable", "  admin history-password-check disable", "  admin username-password-same-check disable", "exit", "admin user \"hillstone\"", "  password $0201001+$nXpOIf+RkEWdjR7fEq6w78Ocj7akOzxmus/5tBcuCER739s=", "  password-last-change 1751523793", "  password-history $0201000I$ALS1MDp+Gaj+N74ArjGMpDIdSKyAli4wlecJbCVRjj8+UJk=,", "  role \"admin\"", "  access console", "  access ssh", "  access https", "exit", "admin user \"admin\"", "  password $0201001G$QcKx4C2OhfnIOuPRAp5XtCNn3bljEESNNJsoGjC8Pewp8S8=", "  password-last-change 1751524250", "  password-history $0201000I$ALS1MDp+Gaj+N74ArjGMpDIdSKyAli4wlecJbCVRjj8+UJk=,", "  role \"admin\"", "  access console", "  access ssh", "  access https", "exit", "admin user \"liujk\"", "  password $020100e7$V3L4EAOI095JvQTA8VrHRVjXdTWi7WCHMfEAzLi5ePmCYTU=", "  password-last-change 1782371549", "  password-history $020100zy$ALS1uIaR38XuhB2L5Z/+o1YN+RHvE/AWAlUXY86hhOLirGM=,", "  role \"admin\"", "  access console", "  access ssh", "  access https", "exit", "user-sso server sso-web default", "exit", "user-sso server ad-scripting default", "exit", "user-sso server sso-radius default", "exit", "user-sso server radius-snooping default", "exit", "user-sso server agile-controller default", "exit", "l2-nonip-action drop", "no alg sqlnetv2", "no tcp-mss all", "tcp-mss tunnel 1380", "snmp-server manager", "snmp-server host 0.0.0.0/0 version 2c community $01011Hui$WUK2kpXVeemOuHy8EIPriWYzSHM= ro", "ecmp-route-select by-src-and-dst", "url-db-query server1 \"url1.hillstonenet.com\" port 8866 vrouter trust-vr", "url-db-query server2 \"url2.hillstonenet.com\" port 8866 vrouter trust-vr", "sslproxy trust-domain \"trust_domain_ssl_proxy_2048\"", "perimeter-traffic-filtering", "exit", "query-groups", "  dashboard-query-group \"hillstone-dashboard-query-group\" user \"hillstone\"", "    rule \"license\" create-time 1751523961 query-string \"%7B%22time%22%3A1751524012791%2C%22ignore%22%3Atrue%7D\"", "  exit", "exit", "no sms disable", "statistics-set \"predef_zone_bw\"", "  target-data bandwidth id 0 record-history", "  group-by zone directional vsys", "exit", "statistics-set \"predef_if_bw\"", "  target-data bandwidth id 1 record-history", "  group-by interface directional vsys", "exit", "statistics-set \"predef_user_bw\"", "  target-data bandwidth id 2 record-history", "  group-by user directional vr vsys", "exit", "statistics-set \"predef_app_bw\"", "  target-data bandwidth id 3 record-history", "  group-by application vsys", "exit", "statistics-set \"predef_zone_sess\"", "  target-data session id 4 record-history", "  group-by zone vsys", "exit", "statistics-set \"predef_if_sess\"", "  target-data session id 5 record-history", "  group-by interface vsys", "exit", "statistics-set \"predef_user_sess\"", "  target-data session id 6 record-history", "  group-by user vsys", "exit", "statistics-set \"predef_app_sess\"", "  target-data session id 7 record-history", "  group-by application vsys", "exit", "statistics-set \"predef_user_app_bw\"", "  target-data bandwidth id 8 record-history", "  group-by user directional interface zone application vsys", "exit", "statistics-set \"predef_zone_if_app_bw\"", "  target-data bandwidth id 9", "  group-by interface zone directional application vsys", "exit", "statistics-set \"predef_user_url_cat_hit\"", "  target-data URL-hit id 32 record-history", "  group-by user URL URL-category vsys", "exit", "statistics-set \"predef_url_bw\"", "  target-data URL-bw id 33 record-history", "  group-by URL-category vsys", "exit", "statistics-set \"predef_fornax_if_bw_hsm\"", "  target-data bandwidth id 10 network-manager", "  group-by interface zone directional application", "exit", "statistics-set \"predef_fornax_if_packet_hsm\"", "  target-data pps id 11 network-manager", "  group-by interface zone directional application", "exit", "statistics-set \"predef_fornax_if_sess_hsm\"", "  target-data session id 12 network-manager", "  group-by interface zone directional application", "exit", "statistics-set \"predef_fornax_if_rampup_hsm\"", "  target-data rampup-rate id 13 network-manager", "  group-by interface zone directional application", "exit", "statistics-filter address \"Any\"", "ha transmit udp", "", "End", "", "", "", "", "", "", "", "", ""];      // 山石网关 725 行
+const AP_TEMPLATE = [":delay 10s", "/interface bridge", "add name=WIFI", "/interface wireless security-profiles", "set [ find default=yes ] supplicant-identity=MikroTik", "add authentication-types=wpa-psk,wpa2-psk group-ciphers=tkip,aes-ccm mode=dynamic-keys name=password supplicant-identity=\"\" unicast-ciphers=tkip,aes-ccm \\", "    wpa-pre-shared-key=UZVybHFC wpa2-pre-shared-key=UZVybHFC", "/interface wireless", "set [ find default-name=wlan1 ] band=2ghz-b/g/n channel-width=20/40mhz-Ce country=china disabled=no distance=indoors frequency=auto installation=indoor mode=ap-bridge \\", "    security-profile=password ssid=DQ_POS wds-default-bridge=WIFI wds-mode=dynamic-mesh wireless-protocol=802.11", "set [ find default-name=wlan2 ] band=5ghz-a/n/ac channel-width=20/40/80mhz-eeCe country=china disabled=no distance=indoors frequency=auto installation=indoor mode=\\", "    ap-bridge security-profile=password ssid=DQ_POS wds-default-bridge=WIFI wds-mode=dynamic-mesh wireless-protocol=802.11", "/ip hotspot profile", "set [ find default=yes ] html-directory=hotspot", "/snmp community", "set [ find default=yes ] read-access=no", "add addresses=::/0 name=FaSh10n@839fgs7UJlosj98jUj", "/interface bridge port", "add bridge=WIFI interface=wlan1", "add bridge=WIFI interface=wlan2", "add bridge=WIFI interface=ether1", "/ip service", "set telnet port=65523", "set ftp disabled=yes port=65521", "set www port=65180", "set ssh port=65522", "set api disabled=yes", "set api-ssl disabled=yes", "set winbox port=65524", "/ip address", "add address=172.16.100.2/24 interface=WIFI network=172.16.100.0", "/ip dns", "set servers=223.5.5.5,114.114.114.114", "/ip firewall filter", "add action=accept chain=input", "add action=accept chain=output", "add action=accept chain=forward", "/ip route", "add distance=1 gateway=172.16.100.254", "/snmp", "set enabled=yes trap-community=FaSh10n@839fgs7UJlosj98jUj trap-generators=interfaces,start-trap trap-interfaces=all trap-version=2", "/system clock", "set time-zone-name=Asia/Shanghai", "/system identity", "", "/user set admin password=SH@F@3h|0n@403", "/system ntp client", "", "/tool bandwidth-server", "set enabled=no", "/tool mac-server", "set allowed-interface-list=all", "/tool mac-server mac-winbox", "set allowed-interface-list=all"];      // 山石 AP 54 行（A45/A48 占位）
+const ADIDAS_TEMPLATE = {"cisco": ["en", "conf t", "=IF(参数表!A3=\"\",\"\",\"hostname \"&参数表!A3)", "logging buffered 51200 warnings", "enable password 1^pvbM^a", "username fashion privilege 15 password 0 fashion-tele", "=IF(VALUE(TRIM(参数表!F3))=881,\"interface FastEthernet1\",IF(VALUE(TRIM(参数表!F3))=1921,\"interface GigabitEthernet0/0/1\",\"\"))", " no ip address", "=IF(VALUE(TRIM(参数表!F3))=881,\"interface FastEthernet2\",IF(VALUE(TRIM(参数表!F3))=1921,\"interface GigabitEthernet0/0/2\",\"\"))", " no ip address", "=IF(VALUE(TRIM(参数表!F3))=881,\"interface FastEthernet3\",IF(VALUE(TRIM(参数表!F3))=1921,\"interface GigabitEthernet0/0/3\",\"\"))", " no ip address", "=IF(VALUE(TRIM(参数表!F3))=881,\"interface FastEthernet4\",IF(VALUE(TRIM(参数表!F3))=1921,\"interface GigabitEthernet0/0\",\"\"))", "=IF(参数表!B3=\"pppoe\",C1,IF(参数表!B3=\"dhcp\",D1,IF(参数表!B3=\"static\",E1,\"\")))", "interface Vlan1", " ip address 192.168.8.1 255.255.255.252", " no ip redirects", " no ip proxy-arp", " ip nat inside", " ip virtual-reassembly in", "=IF(参数表!B3=\"pppoe\",\"ip nat inside source list LIST_NAT interface Dialer1 overload\",IF(OR(参数表!B3=\"dhcp\",参数表!B3=\"static\"),IF(TRIM(参数表!F3)=\"881\",\"ip nat inside source list LIST_NAT interface FastEthernet4 overload\",IF(TRIM(参数表!F3)=\"1921\",\"ip nat inside source list LIST_NAT interface GigabitEthernet0/0 overload\",\"\")),\"\"))", "ip access-list extended LIST_NAT", " permit ip any any", "=IF(参数表!D13=\"\",\"\",\"ip route \"&LEFT(TRIM(参数表!D13),FIND(\"@\",SUBSTITUTE(TRIM(参数表!D13),\".\",\"@\",3)))&\"0 255.255.255.0 192.168.8.2\")", "snmp-server community longtel RO", "snmp-server trap-source Vlan1", "snmp-server source-interface informs Vlan1", "privilege exec level 0 traceroute", "privilege exec level 0 ping", "privilege exec level 0 show ip interface brief", "privilege exec level 0 show ip interface", "privilege exec level 0 show ip", "privilege exec level 0 show startup-config", "privilege exec level 0 show", "line con 0", " login local", "line aux 0", "line vty 0 4", " login local", " transport input telnet", "scheduler max-task-time 5000", "scheduler allocate 20000 1000", "no ip http server", "no ip http secure-server", "end", "wr"], "ros": [":delay 10s", "/interface bridge", "add name=Langroup", "add name=defconf", "/interface l2tp-client", "add connect-to=monitor.access.fashion-tele.com disabled=no  name=l2tp \\", "=_xlfn.TEXTJOIN(,TRUE,\"        user=\",参数表!E13&\" password=123456\")", "/interface vlan", "add interface=Langroup name=Freewifi_Vlan40 vlan-id=40", "add interface=Langroup name=Hidewifi_Vlan50 vlan-id=50", "add interface=Langroup name=MGM_Vlan60 vlan-id=60", "/ip pool", "add name=Freewifi_Vlan40 ranges=172.18.1.2-172.18.1.252", "add name=Hidewifi_Vlan50 ranges=172.19.1.2-172.19.1.252", "=IF(参数表!D13=\"\",\"\",\"add name=MGM_Vlan60 ranges=\"&LEFT(LEFT(TRIM(参数表!D13),FIND(\"/\",TRIM(参数表!D13)&\"/\")-1),FIND(\"@\",SUBSTITUTE(LEFT(TRIM(参数表!D13),FIND(\"/\",TRIM(参数表!D13)&\"/\")-1),\".\",\"@\",3)))&\"5-\"&LEFT(LEFT(TRIM(参数表!D13),FIND(\"/\",TRIM(参数表!D13)&\"/\")-1),FIND(\"@\",SUBSTITUTE(LEFT(TRIM(参数表!D13),FIND(\"/\",TRIM(参数表!D13)&\"/\")-1),\".\",\"@\",3)))&\"250\")", "add name=default-dhcp ranges=192.168.88.10-192.168.88.254", "/ip dhcp-server", "add address-pool=Freewifi_Vlan40 disabled=no interface=Freewifi_Vlan40 name=Freewifi_Vlan40", "add address-pool=Hidewifi_Vlan50 disabled=no interface=Hidewifi_Vlan50 name=Hidewifi_Vlan50", "add address-pool=MGM_Vlan60 disabled=no interface=Langroup name=MGM_Vlan60", "add address-pool=default-dhcp interface=defconf name=defconf", "/interface bridge port", "add bridge=Langroup interface=ether2", "add bridge=Langroup interface=ether3", "add bridge=Langroup interface=ether4", "add bridge=defconf interface=ether5", "/ip address", "=IF(参数表!D13=\"\",\"\",\"add address=\"&LEFT(参数表!D13,FIND(\"@\",SUBSTITUTE(参数表!D13,\".\",\"@\",3)))&\"1/24 interface=Langroup\")", "add address=172.18.1.1/24 interface=Freewifi_Vlan40 ", "add address=172.19.1.1/24 interface=Hidewifi_Vlan50 ", "add address=192.168.8.2/30 interface=ether1", "add address=192.168.88.1/24 interface=defconf", "/ip cloud", "set ddns-enabled=yes", "/ip dhcp-server network", "add address=172.18.1.0/24 dns-server=223.5.5.5,119.29.29.29 gateway=172.18.1.1", "add address=172.19.1.0/24 dns-server=223.5.5.5,119.29.29.29  gateway=172.19.1.1", "=\"add address=\"&参数表!D13&\" dns-server=223.5.5.5,119.29.29.29 gateway=\"&LEFT(参数表!D13,FIND(\"@\",SUBSTITUTE(参数表!D13,\".\",\"@\",3)))&\"1\"", "add address=192.168.88.0/24 comment=defconf dns-server=223.5.5.5,119.29.29.29 gateway=192.168.88.1", "/ip dns", "set servers=223.5.5.5,114.114.114.114", "/ip firewall filter ", "=IF(参数表!B13=\"\",\"\",\"add chain=input in-interface=\"&IF(LOWER(TRIM(参数表!B13))=\"pppoe\",\"pppoe\",\"ether1\")&\" action=drop connection-state=new connection-nat-state=!dstnat\")", "add action=accept chain=input", "add action=accept chain=output", "add action=accept chain=forward", "/ip firewall nat", "add action=masquerade chain=srcnat out-interface=ether1", "/ip route", "add gateway=192.168.8.1", "add dst-address=169.2.0.0/16 gateway=l2tp", "add dst-address=192.168.255.0/24 gateway=l2tp", "add dst-address=168.255.253.0/24 gateway=l2tp", "/ip service", "set api disabled=yes", "set api-ssl disabled=yes", "set www port=65180", "set ftp disabled=yes port=65521", "set ssh port=65522", "set telnet port=65523", "set winbox port=65524", "/snmp community", "set [ find default=yes ] read-access=no", "add addresses=192.168.255.0/24,168.255.0.0/16,169.2.0.0/16 name=\\", "    FaSh10n@839fgs7UJlosj98jUj", "/snmp", "set enabled=yes trap-community=FaSh10n@839fgs7UJlosj98jUj trap-generators=\\", "    interfaces,start-trap trap-interfaces=all trap-version=2", "/system clock", "set time-zone-name=Asia/Shanghai", "/system identity", "=\"set name=\"&参数表!A13", "/user set admin password=SH@F@3h|0n@403", "/system ntp client ", "=IF(参数表!F13=\"7.X\",\"  set enabled=yes servers=120.25.115.20,119.28.183.184\",IF(参数表!F13=\"6.X\",\"  set enabled=yes primary-ntp=120.25.115.20 secondary-ntp=119.28.183.184\"))", "/tool bandwidth-server", "set enabled=no", "/tool mac-server", "set allowed-interface-list=all", "/tool mac-server mac-winbox", "set allowed-interface-list=all", "/ip neighbor discovery-settings set discover-interface-list=all"], "poe": ["enable", "ubnt", "", "hostname POESW01", "vlan database", "vlan 40,50,60", "vlan routing 60 1", "exit", "configure", "interface 0/1", "vlan pvid 60", "vlan participation exclude 1,10,20,30", "vlan participation include 40,50,60", "vlan tagging 40,50", "interface 0/2", "vlan pvid 60", "vlan participation exclude 1,10,20,30", "vlan participation include 40,50,60", "vlan tagging 40,50", "interface 0/3", "vlan pvid 60", "vlan participation exclude 1,10,20,30", "vlan participation include 40,50,60", "vlan tagging 40,50", "interface 0/4", "vlan pvid 60", "vlan participation exclude 1,10,20,30", "vlan participation include 40,50,60", "vlan tagging 40,50", "interface 0/5", "vlan pvid 60", "vlan participation exclude 1,10,20,30", "vlan participation include 40,50,60", "vlan tagging 40,50", "interface 0/6", "vlan pvid 60", "vlan participation exclude 1,10,20,30", "vlan participation include 40,50,60", "vlan tagging 40,50", "interface 0/7", "vlan pvid 60", "vlan participation exclude 1,10,20,30", "vlan participation include 40,50,60", "vlan tagging 40,50", "interface 0/8", "vlan pvid 60", "vlan participation exclude 1,10,20,30", "vlan participation include 40,50,60", "vlan tagging 40,50", "interface vlan 60", "bandwidth 1000000", "routing", "=IF(参数表!D13=\"\",\"\",\"ip address \"&LEFT(TRIM(参数表!D13),FIND(\"@\",SUBSTITUTE(TRIM(参数表!D13),\".\",\"@\",3)))&\"254 255.255.255.0\")", "ip mtu 1500", "exit", "exit", "write memory"]};  // 阿迪达斯 cisco/ros/poe
+const TESLA_TEMPLATE = {"gw": [":delay 10s", "/interface bridge", "add name=MGM", "add name=Loop_POESW", "=IF(OR(参数表!I3=1,参数表!I3=2,参数表!I3=3,参数表!I3=4),\"add name=Loop_AP1\",\"\")", "=IF(OR(参数表!I3=2,参数表!I3=3,参数表!I3=4),\"add name=Loop_AP2\",\"\")", "=IF(OR(参数表!I3=3,参数表!I3=4),\"add name=Loop_AP3\",\"\")", "=IF(OR(参数表!I3=4),\"add name=Loop_AP4\",\"\")", "=IF(参数表!B3=\"pppoe\",\"/interface pppoe-client\",\"\")", "=IF(参数表!B3=\"pppoe\",\"add disabled=no interface=ether1 max-mru=1492 max-mtu=1492 name=pppoe password=\"&参数表!D3&\" use-peer-dns=yes user=\"&参数表!C3,\"\")", "/interface l2tp-client", "add connect-to=monitor.access.fashion-tele.com disabled=no  name=l2tp \\", "=_xlfn.TEXTJOIN(,TRUE,\"        user=\",参数表!E3&\" password=123456\")", "/ip pool", "add name=MGM ranges=192.168.100.13-192.168.100.254", "/ip dhcp-server", "add address-pool=MGM disabled=no interface=MGM name=MGM", "/interface bridge port", "add bridge=MGM interface=ether5", "add bridge=MGM interface=ether4", "add bridge=MGM interface=ether3", "/ip address", "add address=192.168.88.1/24 interface=ether2", "=IF(参数表!B3=\"static\",\"add address=\"&参数表!C3&\" interface=ether1\",\"\")", "add address=192.168.100.1/24 interface=MGM", "=\"add address=\"&参数表!F3&\" interface=Loop_POESW\"", "=\"add address=\"&LEFT(参数表!F3,FIND(\"|\",SUBSTITUTE(参数表!F3,\".\",\"|\",3)))&(MID(参数表!F3,FIND(\"|\",SUBSTITUTE(参数表!F3,\".\",\"|\",3))+1,10)+1)&\" interface=Loop_AP1\"", "=IF(OR(参数表!I3=2,参数表!I3=3,参数表!I3=4),\"add address=\"&LEFT(参数表!F3,FIND(\"|\",SUBSTITUTE(参数表!F3,\".\",\"|\",3)))&(MID(参数表!F3,FIND(\"|\",SUBSTITUTE(参数表!F3,\".\",\"|\",3))+1,10)+2)&\" interface=Loop_AP2\",\"\")", "=IF(OR(参数表!I3=3,参数表!I3=4),\"add address=\"&LEFT(参数表!F3,FIND(\"|\",SUBSTITUTE(参数表!F3,\".\",\"|\",3)))&(MID(参数表!F3,FIND(\"|\",SUBSTITUTE(参数表!F3,\".\",\"|\",3))+1,10)+3)&\" interface=Loop_AP3\",\"\")", "=IF(参数表!I3=4,\"add address=\"&LEFT(参数表!F3,FIND(\"|\",SUBSTITUTE(参数表!F3,\".\",\"|\",3)))&(MID(参数表!F3,FIND(\"|\",SUBSTITUTE(参数表!F3,\".\",\"|\",3))+1,10)+4)&\" interface=Loop_AP4\",\"\")", "/ip cloud", "set ddns-enabled=yes", "/ip dhcp-client", "add add-default-route=yes comment=defconf disabled=no interface=ether1", "/ip dhcp-server lease", "=IF(OR(参数表!G3=\"\",参数表!F3=\"\"),\"\",\"add address=192.168.100.250 comment=wenkong mac-address=\"&TRIM(参数表!G3)&\" server=MGM\")", "/ip dhcp-server network", "add address=192.168.100.0/24 dns-server=223.5.5.5,119.29.29.29 gateway=192.168.100.1", "/ip dns", "set servers=223.5.5.5,114.114.114.114", "/ip firewall filter", "=IF(参数表!B3=\"\",\"\",\"add chain=input in-interface=\"&IF(LOWER(TRIM(参数表!B3))=\"pppoe\",\"pppoe\",\"ether1\")&\" action=drop connection-state=new connection-nat-state=!dstnat\")", "add action=accept chain=input", "add action=accept chain=output", "add action=accept chain=forward", "/ip firewall nat", "=IF(参数表!B3=\"\",\"\",\"add action=masquerade chain=srcnat out-interface=\"&IF(LOWER(TRIM(参数表!B3))=\"pppoe\",\"pppoe\",\"ether1\"))", "=\"add action=dst-nat chain=dstnat dst-address=\"&参数表!F3&\" to-addresses=192.168.100.2\"", "=IF(OR(参数表!I3=1,参数表!I3=2,参数表!I3=3,参数表!I3=4),\"add action=dst-nat chain=dstnat dst-address=\"&LEFT(参数表!F3,FIND(\"|\",SUBSTITUTE(参数表!F3,\".\",\"|\",3)))&(MID(参数表!F3,FIND(\"|\",SUBSTITUTE(参数表!F3,\".\",\"|\",3))+1,10)+1)&\" to-addresses=192.168.100.13\",\"\")", "=IF(OR(参数表!I3=2,参数表!I3=3,参数表!I3=4),\"add action=dst-nat chain=dstnat dst-address=\"&LEFT(参数表!F3,FIND(\"|\",SUBSTITUTE(参数表!F3,\".\",\"|\",3)))&(MID(参数表!F3,FIND(\"|\",SUBSTITUTE(参数表!F3,\".\",\"|\",3))+1,10)+2)&\" to-addresses=192.168.100.14\",\"\")", "=IF(OR(参数表!I3=3,参数表!I3=4),\"add action=dst-nat chain=dstnat dst-address=\"&LEFT(参数表!F3,FIND(\"|\",SUBSTITUTE(参数表!F3,\".\",\"|\",3)))&(MID(参数表!F3,FIND(\"|\",SUBSTITUTE(参数表!F3,\".\",\"|\",3))+1,10)+3)&\" to-addresses=192.168.100.15\",\"\")", "=IF(参数表!I3=4,\"add action=dst-nat chain=dstnat dst-address=\"&LEFT(参数表!F3,FIND(\"|\",SUBSTITUTE(参数表!F3,\".\",\"|\",3)))&(MID(参数表!F3,FIND(\"|\",SUBSTITUTE(参数表!F3,\".\",\"|\",3))+1,10)+4)&\" to-addresses=192.168.100.16\",\"\")", "/ip route", "=IF(参数表!B3=\"static\",\"add comment=\"&CHAR(34)&\"Default Route\"&CHAR(34)&\" distance=1 gateway=\"&参数表!D3,\"\")", "add dst-address=169.2.0.0/16 gateway=l2tp", "add dst-address=192.168.255.0/24 gateway=l2tp", "add dst-address=168.255.253.0/24 gateway=l2tp", "/ip service", "set api disabled=yes", "set api-ssl disabled=yes", "set www port=65180", "set ftp disabled=yes port=65521", "set ssh port=65522", "set telnet port=65523", "set winbox port=65524", "/snmp community", "set [ find default=yes ] read-access=no", "add addresses=192.168.255.0/24,168.255.0.0/16,169.2.0.0/16 name=\\", "    FaSh10n@839fgs7UJlosj98jUj", "/snmp", "set enabled=yes trap-community=FaSh10n@839fgs7UJlosj98jUj trap-generators=\\", "    interfaces,start-trap trap-interfaces=all trap-version=2", "/system clock", "set time-zone-name=Asia/Shanghai", "/system identity", "=\"set name=\"&参数表!A3", "/user set admin password=SH@F@3h|0n@403", "/system ntp client", "=IF(参数表!H3=\"7.X\",\"  set enabled=yes servers=120.25.115.20,119.28.183.184\",IF(参数表!H3=\"6.X\",\"  set enabled=yes primary-ntp=120.25.115.20 secondary-ntp=119.28.183.184\"))", "/tool bandwidth-server", "set enabled=no", "/tool mac-server", "set allowed-interface-list=all", "/tool mac-server mac-winbox", "set allowed-interface-list=all", "/ip neighbor discovery-settings set discover-interface-list=all"], "poe": ["sys", "sysname Tesla_SW01", "interface Vlanif 1", "description MGM", "ip address 192.168.100.2 255.255.255.0", "quit", "ip route-static 0.0.0.0 0.0.0.0 192.168.100.1 description DefaultRoute", "rsa local-key-pair create", "y", "2048", "user-interface vty 0 4", "authentication-mode aaa", "protocol inbound all", "quit", "ssh user fashion authentication-type password", "aaa", "local-user fashion password cipher fashion-tele", "local-user fashion privilege level 15", "local-user fashion service-type ssh telnet terminal ", "local-user admin service-type terminal ssh", "undo local-aaa-user password policy access-user", "undo local-aaa-user password policy administrator", "quit", "stelnet server enable", "ssh user fashion service-type stelnet", "ssh client first-time enable ", "ssh server-source all-interface", "y", "telnet server enable", "telnet server-source all-interface                        ", "Y", "quit", "sys", "user-interface console 0", "authentication-mode password", "set authentication password cipher fashion-tele", "", "quit", "save", "y"]};    // 特斯拉 网关(86行原始) / 华为POE(40行原始)
+
+// ========== 工具 ==========
+const IP4 = /^(\d{1,3}\.){3}\d{1,3}$/;
+function $(id){ return document.getElementById(id); }
+function derivePool(gw){
+  const parts=(gw||"").split(".");
+  if(parts.length!==4) return "";
+  return parts[0]+"."+parts[1]+"."+parts[2]+".200 "+parts[0]+"."+parts[1]+"."+parts[2]+".250";
+}
+function download(text, filename){
+  const blob=new Blob([text],{type:'text/plain;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download=filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function setStatus(i, msg, cls){ const s=$('status-'+i); if(!s) return; s.textContent=msg; s.className='status '+(cls||''); }
+
+// ========== 生成记录（localStorage） ==========
+const LOG_KEY = 'gen_log_v1';
+function getLog(){
+  try{ return JSON.parse(localStorage.getItem(LOG_KEY)||'[]'); }catch(e){ return []; }
+}
+function setLog(list){
+  localStorage.setItem(LOG_KEY, JSON.stringify(list));
+  renderLog();
+}
+function addLog(entry){
+  const list = getLog();
+  list.unshift(entry);
+  if(list.length>200) list.length = 200;
+  setLog(list);
+}
+function renderLog(){
+  const list = getLog();
+  const cnt = $('logCnt');
+  if(cnt) cnt.textContent = list.length ? ('('+list.length+')') : '';
+  const body = $('logBody');
+  if(!body) return;
+  if(!list.length){ body.innerHTML = '<div class="logempty">暂无生成记录</div>'; return; }
+  body.innerHTML = `<table class="logtable"><thead><tr>
+    <th>时间</th><th>项目</th><th>输出</th><th>文件名</th><th>行数</th><th>摘要</th>
+    </tr></thead><tbody>` +
+    list.map(e=>`<tr>
+      <td>${esc(e.time)}</td><td>${esc(e.proj)}</td><td>${esc(e.out)}</td>
+      <td>${esc(e.file)}</td><td>${esc(e.lines)}</td><td>${esc(e.summary)}</td>
+    </tr>`).join('') + '</tbody></table>';
+}
+function clearLog(){
+  if(!confirm('确定清空全部生成记录？')) return;
+  setLog([]);
+}
+function exportLog(){
+  const list = getLog();
+  if(!list.length){ alert('暂无记录可导出'); return; }
+  const head = ['时间','项目','输出','文件名','行数','摘要'];
+  const csv = [head.join(',')].concat(list.map(e=>
+    [e.time,e.proj,e.out,e.file,e.lines,e.summary].map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')
+  )).join('\r\n');
+  download('﻿'+csv, '生成记录_'+ts()+'csv');
+}
+function ts(){ const d=new Date(); const p=n=>String(n).padStart(2,'0');
+  return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds()); }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// ========== 阿迪达斯 辅助函数 ==========
+// 取 MGM 网段前三段+点，如 '169.4.111.0/24' -> '169.4.111.'
+function adNetPrefix(m){ if(!m) return ''; const s=m.split('/')[0].split('.'); return s.slice(0,3).join('.')+'.'; }
+// 特斯拉：POE 管理地址末段 +k，如 169.4.250.228 +1 = 169.4.250.229
+function tesOffset(poe, k){
+  if(!poe) return '';
+  const p = poe.split('.');
+  if(p.length!==4) return poe;
+  return p[0]+'.'+p[1]+'.'+p[2]+'.'+(parseInt(p[3],10)+k);
+}
+// 思科 设备型号 -> 接口名
+function adCiscoIf(port, idx, model){
+  model=String(model||'');
+  if(model==='881') return 'interface FastEthernet'+port;
+  if(model==='1921') return 'interface GigabitEthernet0/0/'+idx;
+  return '';
+}
+// 思科 WAN 块（idx13，多行）
+function adCiscoWan(B, v){
+  if(B==='pppoe'){
+    if(!v.pubIp || !v.pubGw) return '';
+    return ['no ip address','duplex auto','pppoe enable group global','pppoe-client dial-pool-number 1','no sh','',
+      'interface Dialer1','ip address negotiated','ip mtu 1492','ip nat outside','ip virtual-reassembly',
+      'encapsulation ppp','dialer pool 1','dialer-group 1','ip tcp adjust-mss 1452','no cdp enable',
+      'ppp authentication chap pap callin','ppp chap hostname '+v.pubIp,'ppp chap password '+v.pubGw,
+      'ppp pap sent-username '+v.pubIp+' password '+v.pubGw,'ip route 0.0.0.0 0.0.0.0 Dialer1'].join('\n');
+  }
+  if(B==='dhcp'){
+    return ['ip address dhcp',' duplex auto',' speed auto','ip nat outside','no sh','ip route 0.0.0.0 0.0.0.0 192.168.1.1'].join('\n');
+  }
+  if(B==='static'){
+    return ['ip address '+v.pubIp+' '+v.pubMask,'duplex auto','ip nat outside','no sh','ip route 0.0.0.0 0.0.0.0 '+v.pubGw].join('\n');
+  }
+  return '';
+}
+// 思科 NAT（idx20）
+function adCiscoNat(B, model){
+  model=String(model||'');
+  if(B==='pppoe') return 'ip nat inside source list LIST_NAT interface Dialer1 overload';
+  if(B==='dhcp'||B==='static'){
+    if(model==='881') return 'ip nat inside source list LIST_NAT interface FastEthernet4 overload';
+    if(model==='1921') return 'ip nat inside source list LIST_NAT interface GigabitEthernet0/0 overload';
+  }
+  return '';
+}
+// 阿迪达斯：把模板行（公式/静态）渲染为行数组
+function adRenderRows(template, evals){
+  const out=[];
+  template.forEach((line,i)=>{
+    let r=line;
+    if(line.startsWith('=')){ r = evals[i] !== undefined ? evals[i] : ''; }
+    if(r!=='' && r!=null){ r.split('\n').forEach(s=>{ if(s!=='') out.push(s); }); }
+  });
+  return out;
+}
+
+// ========== 项目注册表（可扩展） ==========
+const PROJECTS = [
+  // ---------- 1. 山石 SG6000（DQ + AP）----------
+  {
+    id:'hillstone-sg6000',
+    name:'山石 SG6000（DQ + AP）',
+    desc:'山石 SG-6000 网关开局 + MikroTik AP 开局。参数填一次，两个按钮分别生成 .DAT 与 .rsc',
+    fields:[
+      {section:'网关 DQ 参数'},
+      {key:'orderNo',  label:'单号（用于主机名）', default:'11717-02247', placeholder:'如 11717-02247',
+       hint:'网关主机名自动拼 <code>-CE</code>；AP 名自动拼 <code>-AP</code>'},
+      {key:'fqdn',     label:'IPSec-fqdn（门店号，必须小写）', default:'dq72844', placeholder:'如 dq72844',
+       hint:'历史文件均为小写 <code>dq</code> 开头'},
+      {key:'lanGw',    label:'局域网网关 vswitchif1', default:'10.163.13.254', placeholder:'如 10.163.13.254'},
+      {key:'pool',     label:'地址池（留空自动推导）', default:'', placeholder:'如 10.163.13.200 10.163.13.250',
+       hint:'留空则按网关网段自动生成末段 .200 – .250'},
+      {key:'l2tpUser', label:'L2TP 账号', default:'DQFWC05', placeholder:'如 DQFWC05'},
+      {key:'tunnel2',  label:'IPSEC-Tunnel2', default:'169.4.203.5', placeholder:'如 169.4.203.5',
+       hint:'隧道网段掩码固定 /21（255.255.248.0）'},
+      {key:'dnat',     label:'DNAT-L2TP-IP', default:'169.4.217.5', placeholder:'如 169.4.217.5',
+       hint:'注意：DNAT 与 Tunnel2 容易记反'},
+      {key:'wanType',  label:'广域网类型', type:'select', options:['dhcp','static','pppoe'], default:'dhcp'},
+      {key:'version',  label:'网关版本', type:'select', options:['R12','R11'], default:'R12'},
+      {key:'apDesc',   label:'AP 备注（DNAT 描述）', default:'DQ_POS-AP', placeholder:'如 DQ_POS-AP', full:true},
+      {section:'AP 参数（无 AP 的站点可忽略，不用点 AP 按钮）'},
+      {key:'apName',   label:'AP 主机名称', default:'', placeholder:'留空自动用「单号-AP」',
+       hint:'如 11717-02247-AP；写入 <code>/system identity set name=...</code>'},
+      {key:'apVersion',label:'AP 版本', type:'select', options:['7.X','6.X'], default:'7.X',
+       hint:'7.X → servers 模式；6.X → primary/secondary NTP'}
+    ],
+    prepare: v => {
+      if(!v.pool) v.pool = derivePool(v.lanGw);
+      v.fqdn = (v.fqdn||'').toLowerCase();
+      if(!v.apName) v.apName = v.orderNo + '-AP';
+      return v;
+    },
+    outputs:[
+      { tag:'.DAT', label:'网关配置', btn:'生成网关 .DAT',
+        validate: v => {
+          const e=[];
+          if(!/^\d{4,6}-\d{4,6}$/.test(v.orderNo)) e.push('单号格式应为 4-6位数字-4-6位数字');
+          if(!/^dq[0-9a-z]+$/i.test(v.fqdn)) e.push('fqdn 应为小写 dq 开头');
+          if(!IP4.test(v.lanGw)) e.push('局域网网关应为 IPv4');
+          if(!IP4.test(v.tunnel2)) e.push('Tunnel2 应为 IPv4');
+          if(!IP4.test(v.dnat)) e.push('DNAT IP 应为 IPv4');
+          if(!v.l2tpUser) e.push('L2TP 账号不能为空');
+          return e;
+        },
+        build: v => {
+          const L = GW_TEMPLATE.slice();
+          const I = {version:10,hostname:234,fqdn:336,user:403,gateway:409,pool:410,
+                     vswif1:424,wan:432,tunnel2:494,dnat:504,tcpmss:632};
+          L[I.version]  = "Version 5.5"+v.version;
+          L[I.hostname] = 'hostname "'+v.orderNo+'-CE"';
+          L[I.fqdn]     = '  local-id fqdn "'+v.fqdn+'"';
+          L[I.user]     = '  user '+v.l2tpUser+' password 123456';
+          L[I.gateway]  = '  gateway '+v.lanGw;
+          L[I.pool]     = '  address '+v.pool;
+          L[I.vswif1]   = '  ip address '+v.lanGw+' 255.255.255.0';
+          if(v.wanType==='dhcp')       L[I.wan]='  ip address dhcp setroute';
+          else if(v.wanType==='pppoe') L[I.wan]='  ip address pppoe setroute';
+          else                         L[I.wan]='  ip address '+v.publicIp;
+          L[I.tunnel2]  = '  ip address '+v.tunnel2+' 255.255.248.0';
+          L[I.dnat]     = '  dnatrule id 1 from address-book Any to ip '+v.dnat+
+                          '/32 service Any trans-to ip 172.16.100.2/32 description '+v.apDesc;
+          L[I.tcpmss]   = (v.wanType==='pppoe')?'tcp-mss all 1440':'no tcp-mss all';
+          return L;
+        },
+        filename: v => 'Hillstone-SG6000_'+v.orderNo+'-CE.DAT',
+        summary: v => '共 725 行 · 主机名 '+v.orderNo+'-CE · fqdn '+v.fqdn },
+      { tag:'.rsc', label:'AP 配置', btn:'生成 AP .rsc',
+        validate: v => { const e=[]; if(!v.apName) e.push('AP 主机名称不能为空'); return e; },
+        build: v => {
+          const L = AP_TEMPLATE.slice();
+          L[44] = 'set name='+v.apName;
+          L[47] = (v.apVersion==='7.X')
+            ? '  set enabled=yes servers=120.25.115.20,119.28.183.184'
+            : '  set enabled=yes primary-ntp=120.25.115.20 secondary-ntp=119.28.183.184';
+          return L;
+        },
+        filename: v => 'MikroTik-AP_'+v.apName+'.rsc',
+        summary: v => '共 54 行 · identity '+v.apName+' · 版本 '+v.apVersion }
+    ]
+  },
+
+  // ---------- 2. 阿迪达斯 WiFi（Cisco + ROS + POE）----------
+  {
+    id:'adidas-wifi',
+    name:'阿迪达斯 WiFi（Cisco + ROS + POE）',
+    desc:'阿迪达斯 WiFi 标准配置 V5：思科开局、ROS 网关、POE 交换机。三个按钮分别生成',
+    fields:[
+      {section:'思科参数（参数表第3行）'},
+      {key:'ciscoName', label:'思科主机名称', default:'AD-CISCO', placeholder:'如 AD-CISCO', full:true},
+      {key:'wanType',   label:'思科广域网类型', type:'select', options:['dhcp','static','pppoe'], default:'dhcp'},
+      {key:'pubIp',     label:'公网IP / 用户名（static/pppoe 用）', default:'', placeholder:'如 114.28.255.235'},
+      {key:'pubGw',     label:'公网网关 / 密码（static/pppoe 用）', default:'', placeholder:'如 114.28.255.1'},
+      {key:'pubMask',   label:'公网掩码（static 用）', default:'255.255.255.0', placeholder:'如 255.255.255.0'},
+      {key:'devModel',  label:'思科设备型号（两套接口配置）', type:'select', options:['1921','881'], default:'1921',
+       hint:'切换后接口名 / WAN口 / NAT 随之变化：1921→GigabitEthernet0/0/x，881→FastEthernetx'},
+      {section:'ROS / POE 参数（参数表第13行）'},
+      {key:'rosName',   label:'ROS 主机名称', default:'ad-CE', placeholder:'如 ad-CE'},
+      {key:'rosWan',    label:'ROS 广域网类型', type:'select', options:['static','dhcp','pppoe'], default:'static', locked:true},
+      {key:'rosWanIp',  label:'ROS-WAN-ip（如 192.168.8.2/30）', default:'192.168.8.2/30', placeholder:'如 192.168.8.2/30',
+       hint:'写死值，按站点实际 WAN 口 IP 填写；留空则用默认', locked:true},
+      {key:'rosWanGw',  label:'ROS 默认网关（WAN 对端）', default:'192.168.8.1', placeholder:'如 192.168.8.1',
+       hint:'写死值，WAN 口对端网关', locked:true},
+      {key:'l2tpServer',label:'L2TP 服务器地址', default:'monitor.access.fashion-tele.com', placeholder:'如 monitor.access.fashion-tele.com',
+       hint:'写死值，L2TP 连接目标', locked:true},
+      {key:'mgmNet',    label:'MGM 网段（网关，如 169.4.111.0/24）', default:'169.4.111.0/24', placeholder:'如 169.4.111.0/24',
+       hint:'用于 ROS 的 MGM 地址池与 POE 的监控 IP'},
+      {key:'l2tpUser',  label:'L2TP 账号', default:'ADtest01', placeholder:'如 ADtest01'},
+      {key:'rosVer',    label:'ROS 版本', type:'select', options:['7.X','6.X'], default:'7.X', locked:true}
+    ],
+    validate: v => {
+      const e=[];
+      if(!v.ciscoName) e.push('思科主机名称不能为空');
+      if(!v.rosName) e.push('ROS 主机名称不能为空');
+      if(!v.mgmNet) e.push('MGM 网段不能为空');
+      if(!v.l2tpUser) e.push('L2TP 账号不能为空');
+      return e;
+    },
+    outputs:[
+      { tag:'.cfg', label:'思科开局', btn:'生成思科 .cfg',
+        validate: v => { const e=[]; if(!v.ciscoName) e.push('思科主机名称不能为空'); return e; },
+        build: v => {
+          const T = ADIDAS_TEMPLATE.cisco;
+          const pre = adNetPrefix(v.mgmNet);
+          const model = String(v.devModel||'');
+          const evals = {};
+          evals[2] = v.ciscoName ? 'hostname '+v.ciscoName : '';
+          evals[6] = adCiscoIf(1,1,model);
+          evals[8] = adCiscoIf(2,2,model);
+          evals[10]= adCiscoIf(3,3,model);
+          evals[12]= model==='881' ? 'interface FastEthernet4' : (model==='1921' ? 'interface GigabitEthernet0/0' : '');
+          evals[13]= adCiscoWan(v.wanType, v);
+          evals[20]= adCiscoNat(v.wanType, model);
+          evals[23]= v.mgmNet ? ('ip route '+pre+'0 255.255.255.0 192.168.8.2') : '';
+          return adRenderRows(T, evals);
+        },
+        filename: v => 'Cisco_'+(v.ciscoName||'config')+'_'+(v.devModel||'')+'.cfg',
+        summary: v => '思科开局 · 主机名 '+v.ciscoName+' · 型号 '+v.devModel+' · 接口 '+(String(v.devModel)==='881'?'FastEthernet':'GigabitEthernet0/0') },
+      { tag:'.rsc', label:'ROS 网关', btn:'生成 ROS .rsc',
+        validate: v => { const e=[]; if(!v.rosName) e.push('ROS 主机名称不能为空'); if(!v.mgmNet) e.push('MGM 网段不能为空'); return e; },
+        build: v => {
+          const T = ADIDAS_TEMPLATE.ros.slice();  // 拷贝，避免污染全局
+          const pre = adNetPrefix(v.mgmNet);
+          // 静态行直接改模板数组；公式行走 evals
+          if(v.l2tpServer) T[5]  = 'add connect-to='+v.l2tpServer+' disabled=no  name=l2tp \\';
+          if(v.rosWanIp)   T[30] = 'add address='+v.rosWanIp+' interface=ether1';
+          if(v.rosWanGw)   T[49] = 'add gateway='+v.rosWanGw;
+          const evals = {};
+          evals[6] = '        user='+v.l2tpUser+' password=123456';
+          evals[14]= v.mgmNet ? ('add name=MGM_Vlan60 ranges='+pre+'5-'+pre+'250') : '';
+          evals[27]= v.mgmNet ? ('add address='+pre+'1/24 interface=Langroup') : '';
+          evals[37]= v.mgmNet ? ('add address='+v.mgmNet+' dns-server=223.5.5.5,119.29.29.29 gateway='+pre+'1') : '';
+          evals[42]= v.rosWan ? ('add chain=input in-interface='+(String(v.rosWan).toLowerCase()==='pppoe'?'pppoe':'ether1')+' action=drop connection-state=new connection-nat-state=!dstnat') : '';
+          evals[71]= 'set name='+v.rosName;
+          evals[74]= (v.rosVer==='7.X') ? '  set enabled=yes servers=120.25.115.20,119.28.183.184'
+                                        : '  set enabled=yes primary-ntp=120.25.115.20 secondary-ntp=119.28.183.184';
+          return adRenderRows(T, evals);
+        },
+        filename: v => 'ROS_'+(v.rosName||'gateway')+'.rsc',
+        summary: v => 'ROS 网关 · 主机名 '+v.rosName+' · MGM '+v.mgmNet },
+      { tag:'.cfg', label:'POE 交换机', btn:'生成 POE .cfg',
+        validate: v => { const e=[]; if(!v.mgmNet) e.push('MGM 网段不能为空'); return e; },
+        build: v => {
+          const T = ADIDAS_TEMPLATE.poe;
+          const pre = adNetPrefix(v.mgmNet);
+          const evals = {};
+          evals[52]= v.mgmNet ? ('ip address '+pre+'254 255.255.255.0') : '';
+          return adRenderRows(T, evals);
+        },
+        filename: v => 'POE_'+(v.mgmNet?adNetPrefix(v.mgmNet).replace(/\.$/,''):'poe')+'.cfg',
+        summary: v => 'POE 交换机 · 监控 IP '+pre+'254' }
+    ]
+  },
+
+  // ---------- 3. 特斯拉超充（网关 + 华为POE）----------
+  {
+    id:'tesla-supercharger',
+    name:'特斯拉超充（网关 + 华为POE）',
+    desc:'特斯拉超充站 网关开局(.rsc) + 华为 POE 开局(.cfg)。参数表第3行：主机名/广域网/L2TP/POE管理地址/温控MAC/版本/AP数量',
+    fields:[
+      {section:'特斯拉 网关参数（参数表第3行）'},
+      {key:'name',     label:'主机名称', default:'tesla', placeholder:'如 tesla'},
+      {key:'wanType',  label:'广域网类型', type:'select', options:['dhcp','static','pppoe'], default:'dhcp'},
+      {key:'pubIp',    label:'公网 IP+掩码/用户名（static/pppoe 用）', default:'', placeholder:'如 114.28.255.235/24'},
+      {key:'pubGw',    label:'公网网关/密码（static/pppoe 用）', default:'', placeholder:'如 114.28.255.254'},
+      {key:'l2tpUser', label:'L2TP 账号', default:'tesla01', placeholder:'如 tesla01'},
+      {key:'poeIp',    label:'POE 管理地址', default:'169.4.250.228', placeholder:'如 169.4.250.228',
+       hint:'AP1-4 自动取末段 +1~+4'},
+      {key:'tempMac',  label:'温控 MAC（留空则不生成温控租约）', default:'', placeholder:'如 ac:17:c8:d1:43:98'},
+      {key:'version',  label:'版本', type:'select', options:['7.X','6.X'], default:'7.X'},
+      {key:'apCount',  label:'AP 数量', type:'select', options:['1','2','3','4'], default:'2',
+       hint:'控制 Loop_AP1-4、地址与 DNAT 的生成数量'}
+    ],
+    prepare: v => v,
+    validate: v => {
+      const e=[];
+      if(!v.name) e.push('主机名称不能为空');
+      if(!v.l2tpUser) e.push('L2TP 账号不能为空');
+      if(!v.poeIp) e.push('POE 管理地址不能为空');
+      if(!/^(\d{1,3}\.){3}\d{1,3}$/.test(v.poeIp)) e.push('POE 管理地址应为 IPv4');
+      if(v.wanType==='static' && !v.pubIp) e.push('static 需填写公网 IP+掩码');
+      return e;
+    },
+    outputs:[
+      {
+        tag:'.rsc',
+        label:'网关配置（MikroTik）',
+        btn:'生成网关 .rsc',
+        build: v => {
+          const T = TESLA_TEMPLATE.gw;
+          const n = parseInt(v.apCount||'1',10);
+          const off = (k)=> tesOffset(v.poeIp, k);
+          const pre = v.poeIp ? v.poeIp.split('.').slice(0,3).join('.')+'.' : '';
+          const evals = {};
+          // Loop_AP 按数量
+          evals[4]  = (n>=1) ? 'add name=Loop_AP1' : '';
+          evals[5]  = (n>=2) ? 'add name=Loop_AP2' : '';
+          evals[6]  = (n>=3) ? 'add name=Loop_AP3' : '';
+          evals[7]  = (n>=4) ? 'add name=Loop_AP4' : '';
+          // pppoe 块
+          evals[8]  = (v.wanType==='pppoe') ? '/interface pppoe-client' : '';
+          evals[9]  = (v.wanType==='pppoe') ? 'add disabled=no interface=ether1 max-mru=1492 max-mtu=1492 name=pppoe password='+v.pubGw+' use-peer-dns=yes user='+v.pubIp : '';
+          // l2tp user
+          evals[12] = '        user='+v.l2tpUser+' password=123456';
+          // static WAN
+          evals[23] = (v.wanType==='static') ? 'add address='+v.pubIp+' interface=ether1' : '';
+          // POESW + AP 地址
+          evals[25] = 'add address='+v.poeIp+' interface=Loop_POESW';
+          evals[26] = (n>=1) ? 'add address='+off(1)+' interface=Loop_AP1' : '';
+          evals[27] = (n>=2) ? 'add address='+off(2)+' interface=Loop_AP2' : '';
+          evals[28] = (n>=3) ? 'add address='+off(3)+' interface=Loop_AP3' : '';
+          evals[29] = (n>=4) ? 'add address='+off(4)+' interface=Loop_AP4' : '';
+          // 温控租约
+          evals[35] = (v.tempMac && v.poeIp) ? 'add address=192.168.100.250 comment=wenkong mac-address='+v.tempMac.trim()+' server=MGM' : '';
+          // 防火墙
+          evals[41] = v.wanType ? 'add chain=input in-interface='+(String(v.wanType).toLowerCase()==='pppoe'?'pppoe':'ether1')+' action=drop connection-state=new connection-nat-state=!dstnat' : '';
+          evals[46] = v.wanType ? 'add action=masquerade chain=srcnat out-interface='+(String(v.wanType).toLowerCase()==='pppoe'?'pppoe':'ether1') : '';
+          // DNAT
+          evals[47] = 'add action=dst-nat chain=dstnat dst-address='+v.poeIp+' to-addresses=192.168.100.2';
+          evals[48] = (n>=1) ? 'add action=dst-nat chain=dstnat dst-address='+off(1)+' to-addresses=192.168.100.13' : '';
+          evals[49] = (n>=2) ? 'add action=dst-nat chain=dstnat dst-address='+off(2)+' to-addresses=192.168.100.14' : '';
+          evals[50] = (n>=3) ? 'add action=dst-nat chain=dstnat dst-address='+off(3)+' to-addresses=192.168.100.15' : '';
+          evals[51] = (n>=4) ? 'add action=dst-nat chain=dstnat dst-address='+off(4)+' to-addresses=192.168.100.16' : '';
+          // 默认路由（static）
+          evals[53] = (v.wanType==='static') ? 'add comment="Default Route" distance=1 gateway='+v.pubGw : '';
+          // identity + NTP
+          evals[75] = 'set name='+v.name;
+          evals[78] = (v.version==='7.X') ? '  set enabled=yes servers=120.25.115.20,119.28.183.184'
+                                          : '  set enabled=yes primary-ntp=120.25.115.20 secondary-ntp=119.28.183.184';
+          return adRenderRows(T, evals);
+        },
+        filename: v => 'MikroTik-GW_'+(v.name||'tesla')+'.rsc',
+        summary: v => '网关 · 主机名 '+v.name+' · POE '+v.poeIp+' · AP×'+v.apCount
+      },
+      {
+        tag:'.cfg',
+        label:'华为 POE 配置',
+        btn:'生成华为POE .cfg',
+        build: v => {
+          const T = TESLA_TEMPLATE.poe;
+          const L = T.slice();
+          // 华为POE 基本固定：sysname、IP 192.168.100.2
+          L[1] = 'sysname Tesla_SW01';
+          L[4] = 'ip address 192.168.100.2 255.255.255.0';
+          return L.filter(x=>x!=='');
+        },
+        filename: v => 'Huawei-POE_'+(v.name||'tesla')+'.cfg',
+        summary: v => '华为 POE · 管理 IP 192.168.100.2'
+      }
+    ]
+  },
+
+  { id:'placeholder', name:'新项目（待接入）', desc:'在 PROJECTS 中追加配置即可启用', placeholder:true }
+];
+
+// ========== 渲染 ==========
+let current = null;
+
+function renderSelect(){
+  $('projSel').innerHTML = PROJECTS.map(p =>
+    `<option value="${p.id}" ${p.placeholder?'disabled':''}>${p.name}</option>`).join('');
+}
+
+function renderFields(p){
+  return p.fields.map(f => {
+    if(f.section) return `<div class="sec">${f.section}</div>`;
+    const cls = f.full ? 'full' : '';
+    const hint = f.hint ? `<div class="hint">${f.hint}</div>` : '';
+    const lock = f.locked ? ' disabled' : '';
+    const lockCls = f.locked ? ' locked' : '';
+    if(f.type === 'select'){
+      return `<div class="${cls}${lockCls}"><label>${f.label}${f.locked?'<span class="locktag">锁定</span>':''}</label>
+        <select data-key="${f.key}"${lock}>
+          ${f.options.map(o=>`<option value="${o}" ${o===f.default?'selected':''}>${o}</option>`).join('')}
+        </select>${hint}</div>`;
+    }
+    return `<div class="${cls}${lockCls}"><label>${f.label}${f.locked?'<span class="locktag">锁定</span>':''}</label>
+      <input data-key="${f.key}" value="${f.default||''}" placeholder="${f.placeholder||''}"${lock}>${hint}</div>`;
+  }).join('');
+}
+
+function openProject(pid){
+  const p = PROJECTS.find(x=>x.id===pid);
+  if(!p) return;
+  if(p.placeholder){
+    $('workspace').innerHTML = `<div class="card"><div class="empty">
+      该项目尚未接入。<br>在 <code>PROJECTS</code> 中追加一份配置即可启用。</div></div>`;
+    $('projDesc').textContent = '';
+    current = null; return;
+  }
+  current = pid;
+  $('projDesc').textContent = p.desc || '';
+  const outs = p.outputs.map((o,i)=>`
+    <div class="card">
+      <h2>${o.label}<span class="otag">${o.tag}</span></h2>
+      <pre class="out" id="out-${i}">点击「${o.btn||('生成 '+o.tag)}」或「预览」后显示配置内容</pre>
+      <div class="meta" id="meta-${i}"></div>
+      <div class="row-actions">
+        <button class="btn-primary" onclick="run(${i}, true)">${o.btn||('生成并下载 '+o.tag)}</button>
+        <button class="btn-ghost" onclick="run(${i}, false)">仅预览</button>
+        <span id="status-${i}" class="status"></span>
+      </div>
+    </div>`).join('');
+  $('workspace').innerHTML = `
+    <div class="card">
+      <h2>站点参数</h2>
+      <div class="grid">${renderFields(p)}</div>
+      <div class="hint" style="margin-top:14px">按需点击下方对应按钮生成</div>
+    </div>${outs}`;
+}
+
+// ========== 收集 / 执行 ==========
+function collect(p){
+  const v = {};
+  p.fields.forEach(f => {
+    if(f.section) return;
+    const el = document.querySelector(`#workspace [data-key="${f.key}"]`);
+    v[f.key] = el ? el.value.trim() : (f.default||'');
+  });
+  return p.prepare ? p.prepare(v) : v;
+}
+
+function run(i, isDownload){
+  const p = PROJECTS.find(x=>x.id===current);
+  if(!p) return;
+  const o = p.outputs[i];
+  if(!o) return;
+  const v = collect(p);
+  const errs = (o.validate || p.validate) ? (o.validate||p.validate)(v) : [];
+  if(errs.length){ setStatus(i, '⚠ '+errs.join('；'), 'err'); return; }
+
+  const lines = o.build(v);
+  $('out-'+i).textContent = lines.join('\n');
+  $('meta-'+i).textContent = o.summary ? o.summary(v) : ('共 '+lines.length+' 行');
+
+  if(isDownload){
+    const fn = o.filename(v);
+    // BOM 只用于 .DAT（山石）；.rsc/.cfg 带 BOM 会导致 RouterOS/Cisco 首条命令前多出不可见字符而导入失败
+    const needBom = /\.dat$/i.test(fn);
+    download((needBom?'\uFEFF':'')+lines.join('\r\n')+'\r\n', fn);
+    setStatus(i, '已生成并下载 '+fn+'（'+lines.length+' 行）', 'ok');
+    addLog({
+      time: ts(), proj: p.name, out: o.label,
+      file: fn, lines: lines.length,
+      summary: o.summary ? o.summary(v) : ''
+    });
+  } else {
+    setStatus(i, '预览已更新', 'ok');
+  }
+}
+
+// ========== 初始化 ==========
+renderSelect();
+$('projSel').value = PROJECTS[0].id;
+openProject(PROJECTS[0].id);
+renderLog();
+</script>
+</body>
+</html>
