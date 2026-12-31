@@ -66,11 +66,41 @@
   .logtable tr:hover td { background:#202c44; }
   .logempty { color:var(--muted); font-size:13px; padding:14px 0; }
   .btn-sm { padding:5px 12px; font-size:12px; border-radius:6px; }
+  /* 登录遮罩 */
+  #loginOverlay { position:fixed; inset:0; background:rgba(10,15,26,.92); z-index:999;
+                  display:flex; align-items:center; justify-content:center; }
+  #loginOverlay.hidden { display:none; }
+  .login-card { background:var(--card); border:1px solid var(--line); border-radius:14px;
+                padding:32px 30px; width:min(360px,90vw); text-align:center; }
+  .login-card h2 { margin:0 0 6px; font-size:20px; }
+  .login-card .sub2 { color:var(--muted); font-size:13px; margin-bottom:20px; }
+  .login-card input { width:100%; padding:10px 12px; border-radius:8px; margin-bottom:12px;
+                      border:1px solid var(--line); background:#0e1523; color:var(--text); font-size:14px; }
+  .login-card input:focus { outline:none; border-color:var(--accent); }
+  .login-card button { width:100%; padding:11px; }
+  .login-err { color:#ff6b6b; font-size:13px; min-height:18px; margin-top:4px; }
+  .userbar { display:flex; justify-content:flex-end; align-items:center; gap:10px;
+             margin-bottom:14px; font-size:13px; color:var(--muted); }
+  .userbar .uname { color:var(--accent); font-weight:600; }
   @media (max-width:640px){ .grid{grid-template-columns:1fr;} }
 </style>
 </head>
 <body>
+<div id="loginOverlay">
+  <div class="login-card">
+    <h2>开局配置生成工作台</h2>
+    <div class="sub2">请登录后使用</div>
+    <input id="loginUser" placeholder="账号" autocomplete="username">
+    <input id="loginPass" type="password" placeholder="密码" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="btn-primary" onclick="doLogin()">登 录</button>
+    <div class="login-err" id="loginErr"></div>
+  </div>
+</div>
 <div class="wrap">
+  <div class="userbar" id="userbar" style="display:none">
+    <span>已登录：<span class="uname" id="loginName"></span></span>
+    <button class="btn-ghost btn-sm" onclick="doLogout()">退出登录</button>
+  </div>
   <h1>开局配置生成工作台</h1>
   <div class="sub">下拉选择项目 → 填参数 → 浏览器本地生成并下载。数据不上传。</div>
 
@@ -598,11 +628,39 @@ function run(i, isDownload){
   }
 }
 
+// ========== 登录（前端登录门，纯静态托管） ==========
+const AUTH_USER = 'huoyh';
+const AUTH_PASS = '123456';
+const AUTH_KEY = 'gw_auth_v1';
+function doLogin(){
+  const u = ($('loginUser')||{}).value || '';
+  const p = ($('loginPass')||{}).value || '';
+  if(u.trim()===AUTH_USER && p===AUTH_PASS){
+    sessionStorage.setItem(AUTH_KEY, u.trim());
+    showApp();
+  } else {
+    const e = $('loginErr'); if(e) e.textContent = '账号或密码错误';
+  }
+}
+function doLogout(){
+  sessionStorage.removeItem(AUTH_KEY);
+  const o = $('loginOverlay'); if(o) o.classList.remove('hidden');
+}
+function showApp(){
+  const o = $('loginOverlay'); if(o) o.classList.add('hidden');
+  const b = $('userbar'); if(b) b.style.display = 'flex';
+  const n = $('loginName'); if(n) n.textContent = AUTH_USER;
+}
+function initAuth(){
+  if(sessionStorage.getItem(AUTH_KEY) === AUTH_USER){ showApp(); }
+}
+
 // ========== 初始化 ==========
 renderSelect();
 $('projSel').value = PROJECTS[0].id;
 openProject(PROJECTS[0].id);
 renderLog();
+initAuth();
 </script>
 </body>
 </html>
